@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Song Web</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎵%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#78b4ea,#a8d2f4) fixed;color:#10202e;font-family:Tajawal,system-ui,sans-serif;line-height:1.6;font-size:16px}
+.wrap{max-width:620px;margin:0 auto;padding:12px 14px 60px}
+header{text-align:center;padding:22px 0 6px}
+h1{margin:0;font-size:38px;font-weight:800;direction:ltr;color:#0b1b2b}
+.tag{margin:0;font-size:17px;color:#14384f}
+h2{font-size:19px;margin:0 0 10px}
+.box{background:#fff;border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 4px 14px rgba(11,27,43,.18)}
+.btn{display:block;width:100%;background:#0b1b2b;color:#fff;border:0;border-radius:12px;padding:13px 14px;font:700 17px Tajawal,sans-serif;text-align:center;cursor:pointer;margin:8px 0;text-decoration:none}
+.btn.w{background:#e7f1fb;color:#0b1b2b}
+.btn.g{background:#16a34a}
+.btn.r{background:#dc2626}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.pb{display:flex;align-items:center;gap:10px;color:#fff;text-align:right;justify-content:flex-start;border-bottom:4px solid rgba(0,0,0,.25)}
+.pb.done{background:#e8f7ee!important;color:#166534;border-bottom-color:#16a34a}
+.pb small{display:block;font-weight:400;font-size:13px;opacity:.9}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{margin:0}
+input,select{width:100%;border:2px solid #cfe0ef;border-radius:12px;padding:11px;font:16px Tajawal,sans-serif;background:#f7fbff;color:#10202e;margin:6px 0}
+.sm{width:auto;padding:9px 14px;font-size:15px}
+.bar{height:14px;border-radius:8px;background:#dbe9f6;overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:#16a34a}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tabs .btn{margin:0;padding:11px 6px;font-size:15px}
+.note{font-size:14px;color:#4a6072}
+.item{border-top:1px solid #e1ecf6;padding:10px 0}
+.item:first-child{border-top:0}
+.url{direction:ltr;text-align:left;word-break:break-all;font-size:13px;color:#2563eb}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.st{background:#fff;border-radius:16px;padding:12px;box-shadow:0 3px 10px rgba(11,27,43,.15);border-top:5px solid var(--c)}
+.st b{display:block;font-size:26px;line-height:1.2}
+.st span{font-size:14px;color:#4a6072}
+.ad{min-height:90px;margin:14px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Song Web</h1><p class="tag">أكمل المهام</p></header>
+<main id="app"></main>
+<div class="ad" id="ad"></div>
+</div>
+<script>
+/* ===== الإعدادات ===== */
+const CFG = {
+  API_KEY: "",          // من Firebase: Project settings > Web API Key
+  PROJECT_ID: "",       // من Firebase: Project ID
+  ADMIN_EMAIL: "",      // الإيميل اللي هتعمله في Firebase Authentication
+  ADMIN_HASH: "db2dcf6d2ca47a0af826f91953152eadc23a7715ce9a0d30fc09cd1d1d36b5ad",
+  ADS_CLIENT: "", ADS_SLOT: "",
+  WAIT: 8
+};
+/* ===================== */
+const $ = (t, a = {}, k = []) => { const e = document.createElement(t); for (const x in a) x === "text" ? e.textContent = a[x] : x.startsWith("on") ? e[x] = a[x] : e.setAttribute(x, a[x]); [].concat(k).forEach(c => e.append(c)); return e; };
+const safe = u => /^https?:\/\//i.test(u || "") ? u : "";
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
+const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
+const PL = {
+  yt: ["يوتيوب", "▶️", "#e11d1d", ["اشتراك", "إعجاب", "مشاهدة فيديو", "تفعيل الجرس", "تعليق"]],
+  tt: ["تيك توك", "🎵", "#111827", ["متابعة", "إعجاب", "مشاهدة"]],
+  tw: ["تويتش", "👾", "#7c3aed", ["متابعة", "مشاهدة بث"]],
+  dc: ["ديسكورد", "💬", "#5865f2", ["دخول سيرفر", "إضافة بوت"]],
+  ki: ["كيك", "🟢", "#16a34a", ["متابعة", "مشاهدة بث"]],
+  x: ["X / تويتر", "✖️", "#0f172a", ["متابعة", "إعجاب", "ريتويت"]],
+  ig: ["إنستغرام", "📸", "#d62976", ["متابعة", "إعجاب"]],
+  tg: ["تيليجرام", "✈️", "#0ea5e9", ["انضمام قناة", "انضمام جروب"]],
+  fb: ["فيسبوك", "👍", "#1877f2", ["متابعة صفحة", "إعجاب"]],
+  sn: ["سناب شات", "👻", "#ca9a00", ["إضافة حساب"]],
+  gg: ["جوجل", "🔍", "#ea8600", ["تقييم مكان", "زيارة موقع"]],
+  web: ["موقع", "🌐", "#0b7285", ["زيارة صفحة"]]
+};
+const app = document.getElementById("app");
+const BASE = "https://firestore.googleapis.com/v1/projects/" + CFG.PROJECT_ID + "/databases/(default)/documents";
+let TOK = sessionStorage.getItem("sw_tok") || "";
+const API = async (p, o = {}, auth) => {
+  const h = { "Content-Type": "application/json" }; if (auth && TOK) h.Authorization = "Bearer " + TOK;
+  const r = await fetch(BASE + p + (p.includes("?") ? "&" : "?") + "key=" + CFG.API_KEY, { ...o, headers: h });
+  if (!r.ok) throw new Error(r.status); return r.json();
+};
+const toF = o => ({ fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? { integerValue: String(v) } : { stringValue: String(v) }])) });
+const fromF = d => Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, v.integerValue !== undefined ? Number(v.integerValue) : v.stringValue]));
+const ev = (k, l, p = "") => { if (CFG.API_KEY) fetch(BASE + "/events?key=" + CFG.API_KEY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(toF({ k, l, p, ts: Date.now() })) }).catch(() => {}); };
+async function listAll(c) { let out = [], t = ""; for (let i = 0; i < 6; i++) { const r = await API("/" + c + "?pageSize=1000" + (t ? "&pageToken=" + t : ""), {}, 1); out.push(...(r.documents || []).map(d => ({ id: d.name.split("/").pop(), ...fromF(d) }))); t = r.nextPageToken; if (!t) break; } return out; }
+
+if (CFG.ADS_CLIENT) {
+  document.head.append($("script", { async: "", src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + CFG.ADS_CLIENT, crossorigin: "anonymous" }));
+  if (CFG.ADS_SLOT) { document.getElementById("ad").append($("ins", { class: "adsbygoogle", style: "display:block", "data-ad-client": CFG.ADS_CLIENT, "data-ad-slot": CFG.ADS_SLOT, "data-ad-format": "auto", "data-full-width-responsive": "true" })); try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch {} }
+}
+const msg = t => app.replaceChildren($("div", { class: "box", text: t }));
+
+/* ---- الزائر ---- */
+async function locker(code) {
+  if (!CFG.API_KEY) return msg("الموقع غير مُعد بعد.");
+  let d;
+  try { d = fromF(await API("/links/" + code)); d.a = JSON.parse(d.a); } catch { return msg("الرابط غير موجود."); }
+  const key = "sw:" + code, st = "swt:" + code;
+  if (!sessionStorage.getItem(st)) { sessionStorage.setItem(st, Date.now()); ev("view", code); }
+  const done = new Set(LS.get(key, [])), timers = {};
+  const draw = () => {
+    const n = d.a.length, c = done.size;
+    const list = d.a.map((t, i) => {
+      const P = PL[t.p] || PL.web, ok = done.has(i);
+      const b = $("button", { class: "btn pb" + (ok ? " done" : ""), style: "background:" + P[2] }, [
+        $("span", { text: ok ? "✅" : P[1], style: "font-size:24px" }),
+        $("span", {}, [P[0] + " — " + (P[3][t.a] || ""), $("small", { text: ok ? "تم" : "اضغط للتنفيذ" })])
+      ]);
+      if (!ok) b.onclick = () => {
+        if (timers[i]) return; window.open(safe(t.u), "_blank", "noopener");
+        let s = CFG.WAIT; b.lastChild.lastChild.textContent = "جاري التحقق… " + s;
+        timers[i] = setInterval(() => { s--; if (s > 0) { b.lastChild.lastChild.textContent = "جاري التحقق… " + s; return; } clearInterval(timers[i]); done.add(i); LS.set(key, [...done]); ev("task", code, t.p); draw(); }, 1000);
+      };
+      return b;
+    });
+    const un = $("button", { class: "btn g", text: "🔓 فتح الرابط" });
+    if (c < n) { un.disabled = true; un.className = "btn w"; }
+    else un.onclick = () => { const el = Date.now() - Number(sessionStorage.getItem(st) || 0); ev("unlock", code); if (el < n * CFG.WAIT * 800) ev("bypass", code); location.href = safe(d.d); };
+    app.replaceChildren($("div", { class: "box" }, [
+      $("h2", { text: d.t || "المهام" }), $("p", { class: "note", text: "أكمل كل المهام لفتح الرابط." }), ...list,
+      $("div", { class: "row" }, [$("span", { text: "التقدم" }), $("b", { text: c + "/" + n })]),
+      $("div", { class: "bar" }, [$("i", { style: "width:" + (n ? c / n * 100 : 0) + "%" })]), un]));
+  };
+  draw();
+}
+
+/* ---- الأدمن ---- */
+function admin() {
+  if (!CFG.API_KEY || !CFG.ADMIN_EMAIL) return msg("ضع API_KEY و PROJECT_ID و ADMIN_EMAIL في الملف أولًا.");
+  if (TOK) return panel("home");
+  const pw = $("input", { type: "password", placeholder: "كلمة السر" }), m = $("p", { class: "note" });
+  app.replaceChildren($("div", { class: "box" }, [$("h2", { text: "دخول الأدمن" }), pw, $("button", { class: "btn", text: "دخول", onclick: async () => {
+    if (await sha(pw.value) !== CFG.ADMIN_HASH) return m.textContent = "كلمة السر غير صحيحة.";
+    try {
+      const r = await (await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + CFG.API_KEY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: CFG.ADMIN_EMAIL, password: pw.value, returnSecureToken: true }) })).json();
+      if (!r.idToken) throw 0; TOK = r.idToken; sessionStorage.setItem("sw_tok", TOK); panel("home");
+    } catch { m.textContent = "فشل الدخول: تأكد من حساب Firebase."; }
+  } }), m]));
+}
+async function panel(tab, range = 0) {
+  const T = (k, t) => $("button", { class: "btn" + (tab === k ? "" : " w"), text: t, onclick: () => panel(k) });
+  const body = $("div", {}, [$("p", { class: "note", text: "جاري التحميل…" })]);
+  app.replaceChildren($("div", { class: "tabs" }, [T("home", "الرئيسية"), T("links", "الروابط"), T("set", "الإعدادات")]), body);
+  if (tab === "set") return body.replaceChildren(settings());
+  let LK, EV; try { [LK, EV] = await Promise.all([listAll("links"), listAll("events")]); } catch { TOK = ""; sessionStorage.removeItem("sw_tok"); return admin(); }
+  body.replaceChildren(tab === "home" ? home(LK, EV, range) : links(LK, EV));
+}
+const rpm = () => Number(LS.get("sw_rpm", 0)) || 0;
+function home(LK, EV, range) {
+  const since = range ? Date.now() - range * 864e5 : 0, E = EV.filter(e => e.ts >= since);
+  const c = k => E.filter(e => e.k === k).length, v = c("view"), u = c("unlock"), t = c("task"), b = c("bypass");
+  const S = (l, x, col) => $("div", { class: "st", style: "--c:" + col }, [$("b", { text: String(x) }), $("span", { text: l })]);
+  const R = (l, d) => $("button", { class: "btn sm" + (range === d ? "" : " w"), text: l, onclick: () => panel("home", d) });
+  const pl = Object.keys(PL).map(k => [k, E.filter(e => e.k === "task" && e.p === k).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  return $("div", {}, [
+    $("div", { class: "row" }, [R("اليوم", 1), R("7 أيام", 7), R("30 يوم", 30), R("الكل", 0)]),
+    $("div", { class: "grid", style: "margin-top:12px" }, [
+      S("👁 المشاهدات", v, "#2563eb"), S("🔓 فتح الروابط", u, "#16a34a"), S("✅ مهام مكتملة", t, "#7c3aed"), S("⚠️ تخطي مشبوه", b, "#dc2626"),
+      S("📈 نسبة التحويل", (v ? Math.round(u / v * 100) : 0) + "%", "#ea8600"), S("💰 أرباح تقديرية $", (v * rpm() / 1000).toFixed(2), "#0b7285"),
+      S("🔗 عدد الروابط", LK.length, "#d62976"), S("👥 إجمالي المشاهدات", EV.filter(e => e.k === "view").length, "#5865f2")]),
+    $("div", { class: "box" }, [$("h2", { text: "أكثر المنصات تنفيذًا" }), ...(pl.length ? pl.map(([k, n]) => $("div", { class: "item row", style: "justify-content:space-between" }, [$("span", { text: PL[k][1] + " " + PL[k][0] }), $("b", { text: String(n) })])) : [$("p", { class: "note", text: "لا بيانات بعد." })])])
+  ]);
+}
+function links(LK, EV) {
+  const wrap = $("div"), title = $("input", { placeholder: "عنوان الرابط" }), dest = $("input", { placeholder: "رابط الوجهة https://…", style: "direction:ltr;text-align:left" }), tasks = $("div"), res = $("div");
+  const add = () => {
+    const sp = $("select", {}, Object.entries(PL).map(([k, v]) => $("option", { value: k, text: v[1] + " " + v[0] }))), sa = $("select"), u = $("input", { placeholder: "رابط المهمة https://…", style: "direction:ltr;text-align:left" });
+    const fill = () => sa.replaceChildren(...PL[sp.value][3].map((a, i) => $("option", { value: i, text: a }))); sp.onchange = fill; fill();
+    const row = $("div", { class: "item" }, [sp, sa, u, $("button", { class: "btn w sm", text: "حذف", onclick: () => row.remove() })]); row._g = () => ({ p: sp.value, a: Number(sa.value), u: u.value.trim() }); tasks.append(row);
+  }; add();
+  const mk = $("button", { class: "btn g", text: "إنشاء الرابط", onclick: async () => {
+    const a = [...tasks.children].map(r => r._g()).filter(t => safe(t.u));
+    if (!safe(dest.value.trim()) || !a.length) return res.replaceChildren($("p", { class: "note", text: "أدخل وجهة ومهمة صحيحة (https://)." }));
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", code = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => A[x % A.length]).join("");
+    try { await API("/links/" + code, { method: "PATCH", body: JSON.stringify(toF({ t: title.value.trim() || "المهام", d: dest.value.trim(), a: JSON.stringify(a), ts: Date.now() })) }, 1); } catch { return res.replaceChildren($("p", { text: "فشل الحفظ. راجع قواعد Firebase." })); }
+    const l = location.origin + location.pathname + "#/" + code;
+    res.replaceChildren($("div", { class: "box" }, [$("b", { text: "✅ الرابط جاهز" }), $("div", { class: "url", text: l }), $("button", { class: "btn", text: "نسخ", onclick: () => navigator.clipboard.writeText(l) })]));
+  } });
+  const list = LK.sort((a, b) => b.ts - a.ts).map(x => { const l = location.origin + location.pathname + "#/" + x.id; return $("div", { class: "item" }, [
+    $("b", { text: x.t }), $("div", { class: "url", text: l }), $("div", { class: "note", text: "👁 " + EV.filter(e => e.k === "view" && e.l === x.id).length + "  🔓 " + EV.filter(e => e.k === "unlock" && e.l === x.id).length + "  ⚠️ " + EV.filter(e => e.k === "bypass" && e.l === x.id).length }),
+    $("div", { class: "row" }, [$("button", { class: "btn sm", text: "نسخ", onclick: () => navigator.clipboard.writeText(l) }), $("button", { class: "btn r sm", text: "حذف", onclick: async () => { if (confirm("حذف الرابط؟")) { await API("/links/" + x.id, { method: "DELETE" }, 1); panel("links"); } } })])]); });
+  wrap.append($("div", { class: "box" }, [$("h2", { text: "رابط جديد" }), title, dest, $("h2", { text: "المهام" }), tasks, $("button", { class: "btn w", text: "+ إضافة مهمة", onclick: add }), mk]), res, $("div", { class: "box" }, [$("h2", { text: "روابطك (" + LK.length + ")" }), ...(list.length ? list : [$("p", { class: "note", text: "لا توجد روابط." })])]));
+  return wrap;
+}
+function settings() {
+  const r = $("input", { type: "number", step: "0.1", placeholder: "RPM بالدولار لكل 1000 مشاهدة", value: rpm() || "" });
+  return $("div", {}, [
+    $("div", { class: "box" }, [$("h2", { text: "💰 الأرباح" }), $("p", { class: "note", text: "الرقم الحقيقي في AdSense. هنا تقدير = المشاهدات × RPM ÷ 1000." }), r,
+      $("button", { class: "btn", text: "حفظ RPM", onclick: () => LS.set("sw_rpm", Number(r.value) || 0) }),
+      $("a", { class: "btn w", href: "https://adsense.google.com/", target: "_blank", rel: "noopener", text: "فتح AdSense" })]),
+    $("div", { class: "box" }, [$("h2", { text: "📢 الإعلانات" }), $("p", { text: CFG.ADS_CLIENT ? "مفعّلة" : "غير مفعّلة — ضع ADS_CLIENT و ADS_SLOT." }), $("p", { class: "note", text: "في AdSense: Blocking controls ← Sensitive categories ← امنع كل الفئات." })]),
+    $("button", { class: "btn r", text: "تسجيل الخروج", onclick: () => { TOK = ""; sessionStorage.removeItem("sw_tok"); location.hash = "#/"; admin(); } })
+  ]);
+}
+function route() {
+  const h = location.hash;
+  if (h === "#/admin") admin(); else if (/^#\/[A-Za-z0-9]{6}$/.test(h)) locker(h.slice(2));
+  else msg("افتح رابط المهام اللي وصلك.");
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", route); route();
+</script>
+</body>
+</html>
